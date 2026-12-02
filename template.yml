@@ -12,15 +12,10 @@ Parameters:
     Default: dev
     Description: Parameter for the environment
     AllowedValues: ['dev', 'uat', 'stag', 'prod']
-  OnPremIpRange:
-    Type: String
-    Default: '192.168.0.1/16'
-    Description: "The CIDR range for CICA's on premise"
   DashboardName:
     Type: String
     Default: TempusBrokerFunctionDashboard
     Description: Unique name for the CloudWatch Dashboard
-
 
 Mappings:
   EnvironmentMap:
@@ -30,7 +25,6 @@ Mappings:
       VpcId: vpc-0e42a25379fa895ec
       SubnetIdA: subnet-02f7ae7f6b1db987f
       SubnetIdB: subnet-0a5e7b48efcb931ba
-      TariffSGId: sg-0ebad8b7f67749a6e
       TempusBrokerSecretArn: arn:aws:secretsmanager:eu-west-2:589450497571:secret:tempus-broker-secrets-dev-RC6TNS
     uat:
       TempusQueueArn: arn:aws:sqs:eu-west-2:754256621582:cica-dev-team-uat-claim-criminal-injuries-tempus-queue
@@ -38,7 +32,6 @@ Mappings:
       VpcId: vpc-0254c4e3ea99b07d1
       SubnetIdA: subnet-0fd3a560d90368fdc
       SubnetIdB: subnet-078b2047045b77bb0
-      TariffSGId: sg-04998e82221c5e57c
       TempusBrokerSecretArn: arn:aws:secretsmanager:eu-west-2:621815915101:secret:tempus-broker-secrets-mFh0th
     stag:
       TempusQueueArn: arn:aws:sqs:eu-west-2:754256621582:cica-staging-claim-criminal-injuries-tempus-queue
@@ -46,7 +39,6 @@ Mappings:
       VpcId: vpc-0e42a25379fa895ec
       SubnetIdA: subnet-02f7ae7f6b1db987f
       SubnetIdB: subnet-0a5e7b48efcb931ba
-      TariffSGId: sg-0ebad8b7f67749a6e
       TempusBrokerSecretArn: arn:aws:secretsmanager:eu-west-2:589450497571:secret:tempus-broker-secrets-stag-9wu90l
     prod:
       TempusQueueArn: arn:aws:sqs:eu-west-2:754256621582:cica-dev-team-prod-claim-criminal-injuries-tempus-queue
@@ -54,7 +46,6 @@ Mappings:
       VpcId: vpc-010157aa3b29e0752
       SubnetIdA: subnet-0d1fcbfc03a28f433
       SubnetIdB: subnet-08c81bc6ffb13be3d
-      TariffSGId: sg-03345c1ce948c936f
       TempusBrokerSecretArn: arn:aws:secretsmanager:eu-west-2:597470279442:secret:tempus-broker-secrets-43bEwb
 Resources:
   function:
@@ -65,7 +56,8 @@ Resources:
       Environment:
         Variables:
           TEMPUS_QUEUE: !FindInMap [EnvironmentMap, !Ref Environment, TempusQueueUrl]
-          TEMPUS_BROKER_SECRET_ARN: !FindInMap [EnvironmentMap, !Ref Environment, TempusBrokerSecretArn]
+          TEMPUS_BROKER_SECRET_ARN:
+            !FindInMap [EnvironmentMap, !Ref Environment, TempusBrokerSecretArn]
       CodeUri: function/.
       Description: Call the AWS Lambda API
       Timeout: 30
@@ -82,7 +74,7 @@ Resources:
             Schedule: 'cron(30-59 22 ? * * *)' # 22:30 - 22:59 UTC / 23:30 - 23:59 BST
             # Schedule: 'cron(30-59 23 ? * * *)' # 23:30 - 23:59 GMT
         ScheduleDaylightSavingsHour: # Covers daylight savings discrepancy
-            # Third schedule is not needed whilst using GMT
+          # Third schedule is not needed whilst using GMT
           Type: Schedule
           Properties:
             Schedule: 'cron(0-59 23 ? * * *)' # 23:00 - 23:59 UTC / 00:00 - 00:59 BST
@@ -135,16 +127,16 @@ Resources:
             - Sid: TempusBrokerFunctionCloudWatchPolicy
               Effect: Allow
               Action:
-                  - cloudwatch:PutMetricData
+                - cloudwatch:PutMetricData
               Resource: '*'
             - Sid: CloudWatchDashboardPolicy
               Effect: Allow
               Action:
-                  - cloudwatch:PutDashboard
-                  - cloudwatch:GetDashboard
-                  - cloudwatch:ListDashboards
-                  - cloudwatch:DeleteDashboards
-              Resource: "*"
+                - cloudwatch:PutDashboard
+                - cloudwatch:GetDashboard
+                - cloudwatch:ListDashboards
+                - cloudwatch:DeleteDashboards
+              Resource: '*'
         - AWSLambdaBasicExecutionRole
         - AWSLambda_ReadOnlyAccess
         - AWSXrayWriteOnlyAccess
@@ -176,17 +168,9 @@ Resources:
       VpcId: !FindInMap [EnvironmentMap, !Ref Environment, VpcId]
       SecurityGroupEgress:
         - IpProtocol: tcp
-          FromPort: 1521
-          ToPort: 1521
-          DestinationSecurityGroupId: !FindInMap [EnvironmentMap, !Ref Environment, TariffSGId]
-        - IpProtocol: tcp
-          FromPort: 443
-          ToPort: 443
-          CidrIp: !Ref OnPremIpRange
-        - IpProtocol: tcp
           FromPort: 0
           ToPort: 65535
-          CidrIp: '0.0.0.0/0'
+          CidrIp: '10.0.0.0/8'
   TempusBrokerDashboard:
     Type: AWS::CloudWatch::Dashboard
     Properties:
