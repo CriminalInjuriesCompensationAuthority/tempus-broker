@@ -170,7 +170,7 @@ Resources:
         - IpProtocol: tcp
           FromPort: 0
           ToPort: 65535
-          CidrIp: '10.0.0.0/0'
+          CidrIp: '10.0.0.0/8'
   TempusBrokerDashboard:
     Type: AWS::CloudWatch::Dashboard
     Properties:
